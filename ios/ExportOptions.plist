@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Used by the "Build signed .ipa" step in .github/workflows/ios-build.yml.
+  Edit these once you have an Apple Developer account set up:
+
+  - method: how the .ipa will be distributed.
+      "ad-hoc"    — install directly on a fixed list of registered test devices (their UDIDs
+                    must be added to your Apple Developer account first). No App Store review.
+      "enterprise" — internal company-wide distribution, no device list needed, no review.
+                    Requires the paid Apple Developer Enterprise Program ($299/yr).
+      "app-store" — for uploading to TestFlight / App Store Connect (goes through
+                    a lightweight Apple review for TestFlight).
+  - teamID: your Apple Developer Team ID (Apple Developer portal → Membership).
+-->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>ad-hoc</string>
+	<key>teamID</key>
+	<string>REPLACE_WITH_YOUR_TEAM_ID</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>compileBitcode</key>
+	<false/>
+</dict>
+</plist>
