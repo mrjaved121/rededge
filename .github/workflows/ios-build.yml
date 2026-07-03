@@ -41,6 +41,12 @@ jobs:
           flutter-version: '3.44.4'
           channel: stable
 
+      # Flutter auto-migrates the Xcode project to Swift Package Manager on
+      # first build. That migration has known bugs with AVFoundation-using
+      # plugins (e.g. camera) causing false "no member" Swift compile errors
+      # on symbols that genuinely exist. Stick to plain CocoaPods instead.
+      - run: flutter config --no-enable-swift-package-manager
+
       - run: flutter pub get
 
       - name: Check whether signing secrets are configured
