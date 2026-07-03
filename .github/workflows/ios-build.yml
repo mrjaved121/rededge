@@ -36,6 +36,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # "Type 'AVCaptureSession' has no member 'wasInterruptedNotification'"
+      # is a known false-positive Swift compiler error on certain Xcode
+      # toolchain versions for these (genuinely real, longstanding)
+      # AVFoundation APIs. Pin to a known-stable Xcode version rather than
+      # whatever the runner image defaults to.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '15.4'
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.4'
