@@ -45,5 +45,11 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Red Edge needs camera access to capture installation photos for job checklists.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Red Edge needs photo library access so you can attach existing photos to job checklists.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Red Edge tags installation photos with your location to verify on-site work.</string>
 </dict>
 </plist>

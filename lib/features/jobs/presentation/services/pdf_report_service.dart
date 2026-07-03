@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../domain/entities/job_entity.dart';
@@ -7,14 +9,19 @@ import '../../../../core/widgets/status_badge.dart';
 
 class PdfReportService {
   static Future<Uint8List> generateJobReport(JobEntity job) async {
+    final redColor = PdfColor.fromHex('#D32F2F');
+    final greenColor = PdfColor.fromHex('#2E7D32');
+    final greyColor = PdfColor.fromHex('#757575');
+
+    // Fetch the logo and any step photos before building the (synchronous) PDF tree.
+    final logoBytes = await _loadLogoBytes();
+    final logoImage = logoBytes != null ? pw.MemoryImage(logoBytes) : null;
+    final photoBytes = await _fetchAllPhotoBytes(job);
+
     final pdf = pw.Document(
       title: '${job.title} - Installation Report',
       author: 'RED EDGE',
     );
-
-    final redColor = PdfColor.fromHex('#D32F2F');
-    final greenColor = PdfColor.fromHex('#2E7D32');
-    final greyColor = PdfColor.fromHex('#757575');
 
     // Group steps by section
     final sectionGroups = <String, List<StepEntity>>{};
@@ -32,7 +39,7 @@ class PdfReportService {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(40),
-        header: (context) => _buildHeader(job, redColor),
+        header: (context) => _buildHeader(job, redColor, logoImage),
         footer: (context) => _buildFooter(context, greyColor),
         build: (context) => [
           // Job information table
@@ -63,7 +70,7 @@ class PdfReportService {
                 ),
                 pw.SizedBox(height: 6),
                 ...entry.value.where((s) => s.inputType != 'section_header').map(
-                    (step) => _buildStepRow(step, greenColor, redColor, greyColor)),
+                    (step) => _buildStepRow(step, greenColor, redColor, greyColor, photoBytes)),
                 pw.SizedBox(height: 12),
               ]),
 
@@ -76,12 +83,62 @@ class PdfReportService {
     return pdf.save();
   }
 
-  static pw.Widget _buildHeader(JobEntity job, PdfColor redColor) {
+  /// Loads the app logo from assets for embedding into the PDF header.
+  static Future<Uint8List?> _loadLogoBytes() async {
+    try {
+      final data = await rootBundle.load('assets/images/red_edge_app_logo.jpg');
+      return data.buffer.asUint8List();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Downloads all step photos (from ImageKit) in parallel so they can be
+  /// embedded in the PDF. Individual failures are skipped, not fatal —
+  /// those steps just fall back to the "N photo(s) captured" text.
+  static Future<Map<String, Uint8List>> _fetchAllPhotoBytes(JobEntity job) async {
+    final dio = Dio();
+    final result = <String, Uint8List>{};
+    final futures = <Future<void>>[];
+
+    for (final step in job.steps) {
+      for (final photo in step.photos) {
+        final url = photo.remoteUrl;
+        if (url == null || url.isEmpty || !url.startsWith('http')) continue;
+        futures.add(() async {
+          try {
+            final response = await dio.get<List<int>>(
+              url,
+              options: Options(
+                responseType: ResponseType.bytes,
+                receiveTimeout: const Duration(seconds: 15),
+              ),
+            );
+            final data = response.data;
+            if (data != null) {
+              result[photo.id] = Uint8List.fromList(data);
+            }
+          } catch (_) {
+            // Skip — this photo will fall back to text in the report
+          }
+        }());
+      }
+    }
+
+    await Future.wait(futures);
+    return result;
+  }
+
+  static pw.Widget _buildHeader(JobEntity job, PdfColor redColor, pw.MemoryImage? logo) {
     return pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 16),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
+          if (logo != null) ...[
+            pw.Image(logo, width: 40, height: 40, fit: pw.BoxFit.contain),
+            pw.SizedBox(width: 10),
+          ],
           pw.Expanded(
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -221,11 +278,17 @@ class PdfReportService {
     );
   }
 
-  static pw.Widget _buildStepRow(
-      StepEntity step, PdfColor green, PdfColor red, PdfColor grey) {
+  static pw.Widget _buildStepRow(StepEntity step, PdfColor green, PdfColor red,
+      PdfColor grey, Map<String, Uint8List> photoBytes) {
     final done = step.isCompleted || step.inputValue.isNotEmpty;
     final icon = done ? '✓' : '○';
     final iconColor = done ? green : grey;
+
+    final loadedPhotos = step.photos
+        .map((p) => photoBytes[p.id])
+        .whereType<Uint8List>()
+        .toList();
+    final missingCount = step.photoCount - loadedPhotos.length;
 
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -261,11 +324,34 @@ class PdfReportService {
                       style: pw.TextStyle(fontSize: 9, color: green),
                     ),
                   ),
-                if (step.hasPhoto)
+                if (loadedPhotos.isNotEmpty)
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(top: 4),
+                    child: pw.Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: loadedPhotos
+                          .map((bytes) => pw.Container(
+                                width: 90,
+                                height: 90,
+                                decoration: pw.BoxDecoration(
+                                  border: pw.Border.all(color: PdfColors.grey300),
+                                ),
+                                child: pw.Image(
+                                  pw.MemoryImage(bytes),
+                                  fit: pw.BoxFit.cover,
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                if (missingCount > 0)
                   pw.Padding(
                     padding: const pw.EdgeInsets.only(top: 2),
                     child: pw.Text(
-                      '${step.photoCount} photo(s) captured',
+                      loadedPhotos.isEmpty
+                          ? '$missingCount photo(s) captured (could not be embedded)'
+                          : '+$missingCount more photo(s) (could not be embedded)',
                       style: const pw.TextStyle(fontSize: 9, color: PdfColors.blue700),
                     ),
                   ),

@@ -354,6 +354,16 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                   ),
                   const SizedBox(width: 8),
                   IconButton(
+                    onPressed: () {
+                      ref.invalidate(systemTypesProvider);
+                      if (_selectedSystem != null) {
+                        _loadTemplateForSystem(_selectedSystem!);
+                      }
+                    },
+                    icon: const Icon(Icons.refresh, color: AppColors.primary),
+                    tooltip: 'Refresh machine list',
+                  ),
+                  IconButton(
                     onPressed: _showAddSystemTypeDialog,
                     icon: const Icon(Icons.add_circle,
                         color: AppColors.primary, size: 32),

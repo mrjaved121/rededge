@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:red_edge_app/features/photos/data/datasource/photo_local_datasource.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -142,6 +143,48 @@ class _CameraScreenState extends ConsumerState<CameraScreen> {
     }
   }
 
+  Future<void> _pickFromGallery() async {
+    if (_isCapturing) return;
+
+    final picked =
+        await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+
+    setState(() => _isCapturing = true);
+    try {
+      final bytes = await File(picked.path).readAsBytes();
+      final photoId = const Uuid().v4();
+      final savedPath =
+          await PhotoLocalDataSource.savePhotoFile(bytes, photoId);
+
+      await ImageUtils.compressFile(savedPath);
+      // Uploaded photos may not have been taken here/now, so no live
+      // GPS is stamped on them — see ImageUtils.applyWatermark.
+      await ImageUtils.applyWatermark(savedPath, null, isUpload: true);
+
+      if (mounted) {
+        context.push(
+          '/jobs/${widget.jobId}/steps/${widget.stepId}/photo-review',
+          extra: PhotoReviewArgs(
+            imagePath: savedPath,
+            gps: null,
+            address: null,
+            jobId: widget.jobId,
+            stepId: widget.stepId,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upload failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isCapturing = false);
+    }
+  }
+
   @override
   void dispose() {
     _controller?.dispose();
@@ -260,6 +303,26 @@ class _CameraScreenState extends ConsumerState<CameraScreen> {
                       : const Icon(Icons.camera_alt,
                           color: Colors.white, size: 28),
                 ),
+              ),
+            ),
+          ),
+
+          // Gallery upload button
+          Positioned(
+            bottom: AppSpacing.xl + 18,
+            right: AppSpacing.lg,
+            child: GestureDetector(
+              onTap: _pickFromGallery,
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black45,
+                  border: Border.all(color: Colors.white70, width: 1.5),
+                ),
+                child: const Icon(Icons.photo_library_outlined,
+                    color: Colors.white, size: 22),
               ),
             ),
           ),

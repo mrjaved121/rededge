@@ -62,7 +62,51 @@ class JobDetailScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _cancelJob(BuildContext context, WidgetRef ref, JobEntity job) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel this job?'),
+        content: const Text(
+          'This removes the job permanently — useful if the wrong machine '
+          'profile was selected. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep Job'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Cancel Job'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final result = await getIt<JobRepository>().deleteJob(job.id);
+    if (!context.mounted) return;
+    result.fold(
+      (failure) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to cancel job: ${failure.message}')),
+      ),
+      (_) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Job cancelled')),
+        );
+        context.pop();
+      },
+    );
+  }
+
   Widget _buildContent(BuildContext context, WidgetRef ref, JobEntity job) {
+    final currentUser = ref.watch(currentUserProvider);
+    final canCancel = job.status != JobStatus.completed &&
+        currentUser != null &&
+        (currentUser.role == 'admin' || currentUser.id == job.assignedToId);
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -81,11 +125,62 @@ class JobDetailScreen extends ConsumerWidget {
                 tooltip: 'Generate PDF Report',
                 onPressed: () => _generateReport(context, job),
               ),
+              if (canCancel)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.white),
+                  tooltip: 'Cancel Job',
+                  onPressed: () => _cancelJob(context, ref, job),
+                ),
             ],
             flexibleSpace: FlexibleSpaceBar(
               background: _JobDetailHeader(job: job),
             ),
           ),
+
+          // ── Description Section ──
+          if (job.description != null && job.description!.trim().isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.primary.withOpacity(0.15),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.description_outlined,
+                              size: 16, color: AppColors.primary),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Job Description',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(job.description!, style: AppTextStyles.bodyMedium),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
           // ── Progress Section ──
           SliverToBoxAdapter(

@@ -9,8 +9,9 @@ import 'package:intl/intl.dart';
 class ImageUtils {
   static Future<String> applyWatermark(
       String imagePath,
-      Position? gps,
-      ) async {
+      Position? gps, {
+      bool isUpload = false,
+      }) async {
     try {
       final bytes = await File(imagePath).readAsBytes();
       final codec = await ui.instantiateImageCodec(bytes);
@@ -39,14 +40,16 @@ class ImageUtils {
 
       _drawText(
         canvas,
-        'RED EDGE  |  $ts',
+        isUpload ? 'RED EDGE  |  Uploaded $ts' : 'RED EDGE  |  $ts',
         Offset(12, barY + 8),
         14,
         const Color(0xFFFFFFFF),
       );
 
-      // GPS coordinates
-      if (gps != null) {
+      // GPS coordinates — only for live captures. An uploaded photo's true
+      // capture location/time is unknown, so we must not stamp the device's
+      // current position onto it as if it were captured here and now.
+      if (gps != null && !isUpload) {
         _drawText(
           canvas,
           'GPS: ${gps.latitude.toStringAsFixed(6)}, ${gps.longitude.toStringAsFixed(6)}',
