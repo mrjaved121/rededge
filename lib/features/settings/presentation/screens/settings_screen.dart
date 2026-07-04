@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hive/hive.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../../../../core/storage/hive_service.dart';
 import '../../../../core/sync/sync_manager.dart';
 import '../../../../core/widgets/app_bottom_nav.dart';
 import '../../../../core/widgets/app_outline_button.dart';
@@ -12,11 +14,34 @@ import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../jobs/presentation/providers/sync_provider.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  late Box _box;
+  bool _jobAssignments = true;
+  bool _stepReminders = true;
+  bool _syncAlerts = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _box = HiveService.getBox(HiveService.settingsBox);
+    _jobAssignments = _box.get('notif_job_assignments', defaultValue: true) as bool;
+    _stepReminders  = _box.get('notif_step_reminders',  defaultValue: true) as bool;
+    _syncAlerts     = _box.get('notif_sync_alerts',     defaultValue: false) as bool;
+  }
+
+  void _setToggle(String key, bool value) {
+    _box.put(key, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final syncAsync = ref.watch(syncStatusProvider);
 
@@ -50,9 +75,30 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Notifications',
             icon: Icons.notifications_outlined,
             children: [
-              _ToggleRow(label: 'Job Assignments', value: true, onChanged: (_) {}),
-              _ToggleRow(label: 'Step Reminders', value: true, onChanged: (_) {}),
-              _ToggleRow(label: 'Sync Alerts', value: false, onChanged: (_) {}),
+              _ToggleRow(
+                label: 'Job Assignments',
+                value: _jobAssignments,
+                onChanged: (v) {
+                  setState(() => _jobAssignments = v);
+                  _setToggle('notif_job_assignments', v);
+                },
+              ),
+              _ToggleRow(
+                label: 'Step Reminders',
+                value: _stepReminders,
+                onChanged: (v) {
+                  setState(() => _stepReminders = v);
+                  _setToggle('notif_step_reminders', v);
+                },
+              ),
+              _ToggleRow(
+                label: 'Sync Alerts',
+                value: _syncAlerts,
+                onChanged: (v) {
+                  setState(() => _syncAlerts = v);
+                  _setToggle('notif_sync_alerts', v);
+                },
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
