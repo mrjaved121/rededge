@@ -452,6 +452,7 @@ class _AdminStepCard extends StatelessWidget {
                   itemBuilder: (ctx, i) {
                     final photo = step.photos[i];
                     final isLocal = photo.localPath.isNotEmpty &&
+                        !photo.localPath.startsWith('http') &&
                         !photo.localPath.startsWith('/uploads') &&
                         File(photo.localPath).existsSync();
                     return ClipRRect(
