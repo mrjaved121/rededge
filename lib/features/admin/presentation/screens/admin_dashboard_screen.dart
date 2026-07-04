@@ -469,8 +469,6 @@ class _AdminJobCard extends StatelessWidget {
                   const SizedBox(width: AppSpacing.sm),
                   StatusBadge(status: job.status),
                   const Spacer(),
-                  Flexible(child: SystemChip(system: job.systemType)),
-                  const SizedBox(width: 4),
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_vert,
                         size: 20, color: AppColors.textSecondary),
@@ -554,6 +552,14 @@ class _AdminJobCard extends StatelessWidget {
 
               // Title
               Text(job.title, style: AppTextStyles.headlineSmall),
+              const SizedBox(height: AppSpacing.xs),
+
+              // System type — its own row so long machine names aren't
+              // squeezed by the ID/status/menu row above
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SystemChip(system: job.systemType),
+              ),
               const SizedBox(height: AppSpacing.xs),
 
               // Company
