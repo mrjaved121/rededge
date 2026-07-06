@@ -8,9 +8,11 @@ import '../../../../core/network/api_client.dart';
 import '../../../../di/injection.dart';
 import '../providers/admin_provider.dart';
 
-/// Provider to fetch all checklist templates from the API.
+/// Provider to fetch all checklist templates from the API. autoDispose so
+/// reopening this screen always refetches instead of reusing a stale cache
+/// from earlier in the session.
 final checklistTemplatesProvider =
-    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   final response = await getIt<ApiClient>().getChecklists();
   final data = response.data as Map<String, dynamic>;
   final raw = data['templates'] as List<dynamic>? ?? [];

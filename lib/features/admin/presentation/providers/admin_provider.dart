@@ -48,8 +48,11 @@ final allUsersProvider = FutureProvider<List<UserEntity>>((ref) async {
   }).toList();
 });
 
-// System types list (fetched from API)
-final systemTypesProvider = FutureProvider<List<String>>((ref) async {
+// System types list (fetched from API). autoDispose so it refetches fresh
+// every time a screen re-watches it, instead of serving a stale in-memory
+// cache from earlier in the app session — otherwise a machine renamed or
+// edited on the web dashboard won't show up until the app is restarted.
+final systemTypesProvider = FutureProvider.autoDispose<List<String>>((ref) async {
   final response = await getIt<ApiClient>().getSystemTypes();
   final data = response.data as Map<String, dynamic>;
   final typesRaw = data['systemTypes'] as List<dynamic>? ?? [];
