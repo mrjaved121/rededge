@@ -19,6 +19,17 @@ final checklistTemplatesProvider =
   return raw.cast<Map<String, dynamic>>();
 });
 
+/// Fetches a single checklist template fresh by systemType. Used by the
+/// detail/view screen instead of trusting the snapshot passed in from the
+/// list — otherwise reopening the same screen without a full navigate-away
+/// (e.g. after uploading a new sheet on the web dashboard while the app was
+/// just backgrounded) keeps showing whatever was loaded the first time.
+final singleChecklistProvider =
+    FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, systemType) async {
+  final response = await getIt<ApiClient>().getChecklist(systemType);
+  return response.data as Map<String, dynamic>;
+});
+
 class ChecklistManagementScreen extends ConsumerWidget {
   const ChecklistManagementScreen({super.key});
 
@@ -231,6 +242,52 @@ class _ChecklistViewScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final systemType = template['systemType'] as String? ?? '';
+    final freshAsync = ref.watch(singleChecklistProvider(systemType));
+
+    return freshAsync.when(
+      loading: () => Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.primary,
+          title: Text(template['name'] as String? ?? 'Unnamed',
+              style: AppTextStyles.headlineLargeWhite.copyWith(fontSize: 18)),
+        ),
+        body: const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      ),
+      error: (e, _) => Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(backgroundColor: AppColors.primary, title: const Text('Error')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+              const SizedBox(height: AppSpacing.md),
+              Text('Failed to load checklist: $e', textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.md),
+              TextButton.icon(
+                onPressed: () => ref.invalidate(singleChecklistProvider(systemType)),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      data: (fresh) => _ChecklistViewBody(template: fresh),
+    );
+  }
+}
+
+class _ChecklistViewBody extends ConsumerWidget {
+  final Map<String, dynamic> template;
+  const _ChecklistViewBody({required this.template});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final name = template['name'] as String? ?? 'Unnamed';
     final systemType = template['systemType'] as String? ?? '';
     final steps = (template['steps'] as List<dynamic>? ?? [])
@@ -266,6 +323,7 @@ class _ChecklistViewScreen extends ConsumerWidget {
               );
               if (result == true && context.mounted) {
                 ref.invalidate(checklistTemplatesProvider);
+                ref.invalidate(singleChecklistProvider(systemType));
                 Navigator.of(context).pop();
               }
             },

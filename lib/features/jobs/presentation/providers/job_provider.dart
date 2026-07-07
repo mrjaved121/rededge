@@ -10,12 +10,15 @@ final statusFilterProvider = StateProvider<JobStatus?>((ref) => null);
 final systemFilterProvider = StateProvider<String?>((ref) => null);
 
 // ── Jobs list provider ──────────────────────────────────
+// autoDispose so leaving the job list screen clears the cache — otherwise
+// re-entering it later in the same session shows whatever was fetched the
+// first time, even if jobs/checklists changed on the server since.
 final jobsNotifierProvider =
-    AsyncNotifierProvider<JobsNotifier, List<JobEntity>>(
+    AsyncNotifierProvider.autoDispose<JobsNotifier, List<JobEntity>>(
   () => JobsNotifier(),
 );
 
-class JobsNotifier extends AsyncNotifier<List<JobEntity>> {
+class JobsNotifier extends AutoDisposeAsyncNotifier<List<JobEntity>> {
   @override
   Future<List<JobEntity>> build() async {
     final statusFilter = ref.watch(statusFilterProvider);
@@ -43,8 +46,11 @@ final filteredJobsProvider = Provider<AsyncValue<List<JobEntity>>>((ref) {
 });
 
 // ── Single job detail ───────────────────────────────────
+// autoDispose so reopening the same job later in the session refetches
+// instead of showing whatever was cached from the first time it was
+// viewed — e.g. steps edited by an admin, or a checklist template update.
 final jobDetailProvider =
-    FutureProvider.family<JobEntity, String>((ref, jobId) async {
+    FutureProvider.autoDispose.family<JobEntity, String>((ref, jobId) async {
   final result = await getIt<JobRepository>().getJobDetail(jobId);
   return result.fold(
     (failure) => throw Exception(failure.message),
