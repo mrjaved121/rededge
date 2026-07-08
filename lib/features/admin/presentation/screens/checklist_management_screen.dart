@@ -419,7 +419,7 @@ class _ChecklistViewBody extends ConsumerWidget {
             onPressed: () async {
               Navigator.pop(dialogContext);
               try {
-                await getIt<ApiClient>().dio.delete('/checklists/$systemType');
+                await getIt<ApiClient>().dio.delete('/checklists/${Uri.encodeComponent(systemType)}');
                 ref.invalidate(checklistTemplatesProvider);
                 if (context.mounted) {
                   Navigator.of(context).pop();

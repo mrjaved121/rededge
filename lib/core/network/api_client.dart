@@ -153,7 +153,7 @@ class ApiClient {
   }
 
   Future<Response> getChecklist(String systemType) {
-    return dio.get('${ApiEndpoints.checklists}/$systemType');
+    return dio.get('${ApiEndpoints.checklists}/${Uri.encodeComponent(systemType)}');
   }
 
   Future<Response> saveChecklist(Map<String, dynamic> data) {
