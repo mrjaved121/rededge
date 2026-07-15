@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Release signing (never commit — losing these means the app can never be updated on Play Store)
+/android/key.properties
+/android/app/*.jks
+/android/app/*.keystore
