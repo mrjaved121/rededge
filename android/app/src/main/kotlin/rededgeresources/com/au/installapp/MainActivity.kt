@@ -1,4 +1,4 @@
-package com.quiptech.app
+package rededgeresources.com.au.installapp
 
 import io.flutter.embedding.android.FlutterActivity
 

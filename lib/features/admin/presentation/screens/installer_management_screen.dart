@@ -54,6 +54,7 @@ class InstallerManagementScreen extends ConsumerWidget {
               itemBuilder: (_, i) => _UserCard(
                 user: users[i],
                 onDelete: () => _confirmDelete(context, ref, users[i]),
+                onReactivate: () => _reactivate(context, ref, users[i]),
               ),
             ),
           );
@@ -123,6 +124,25 @@ class InstallerManagementScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  void _reactivate(BuildContext context, WidgetRef ref, UserEntity user) async {
+    try {
+      await getIt<ApiClient>().updateUser(user.id, {'isActive': true});
+      ref.invalidate(allUsersProvider);
+      ref.invalidate(installersProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${user.name} reactivated')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed: $e')),
+        );
+      }
+    }
   }
 
   void _showAddInstallerDialog(BuildContext context, WidgetRef ref) {
@@ -233,8 +253,13 @@ class InstallerManagementScreen extends ConsumerWidget {
 class _UserCard extends StatelessWidget {
   final UserEntity user;
   final VoidCallback onDelete;
+  final VoidCallback onReactivate;
 
-  const _UserCard({required this.user, required this.onDelete});
+  const _UserCard({
+    required this.user,
+    required this.onDelete,
+    required this.onReactivate,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -245,60 +270,94 @@ class _UserCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
         side: const BorderSide(color: AppColors.cardBorder),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 24,
-              backgroundColor:
-                  user.isAdmin ? AppColors.primary : AppColors.inProgress,
-              child: Text(
-                user.initials,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+      child: Opacity(
+        opacity: user.isActive ? 1 : 0.5,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor:
+                    user.isAdmin ? AppColors.primary : AppColors.inProgress,
+                child: Text(
+                  user.initials,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(user.name, style: AppTextStyles.headlineSmall),
-                  Text(user.email, style: AppTextStyles.bodySmall),
-                  const SizedBox(height: 2),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: user.isAdmin
-                          ? AppColors.primary.withOpacity(0.1)
-                          : AppColors.inProgress.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(user.name, style: AppTextStyles.headlineSmall),
+                    Text(user.email, style: AppTextStyles.bodySmall),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: user.isAdmin
+                                ? AppColors.primary.withOpacity(0.1)
+                                : AppColors.inProgress.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            user.role.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: user.isAdmin
+                                  ? AppColors.primary
+                                  : AppColors.inProgress,
+                            ),
+                          ),
+                        ),
+                        if (!user.isActive)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'DEACTIVATED',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    child: Text(
-                      user.role.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: user.isAdmin
-                            ? AppColors.primary
-                            : AppColors.inProgress,
-                      ),
-                    ),
+                  ],
+                ),
+              ),
+              if (!user.isAdmin)
+                if (user.isActive)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline,
+                        color: AppColors.error),
+                    onPressed: onDelete,
+                    tooltip: 'Deactivate',
+                  )
+                else
+                  IconButton(
+                    icon: const Icon(Icons.restore,
+                        color: AppColors.primary),
+                    onPressed: onReactivate,
+                    tooltip: 'Reactivate',
                   ),
-                ],
-              ),
-            ),
-            if (!user.isAdmin)
-              IconButton(
-                icon: const Icon(Icons.delete_outline, color: AppColors.error),
-                onPressed: onDelete,
-                tooltip: 'Deactivate',
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

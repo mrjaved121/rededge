@@ -9,9 +9,12 @@ abstract final class ApiConfig {
   static const String checklistManagerUrl =
       'https://jellyfish-app-fs8p4.ondigitalocean.app/checklist-manager/';
 
-  // Google Maps / Places API key — replace with your actual key
-  static const String googleMapsApiKey =
-      'AIzaSyCHu2P393o5K6fOd6LI_T62YQc5OnhvR1A';
+  // Google Maps / Places API key — passed at build time via --dart-define,
+  // never committed to source. See README for the build command.
+  static const String googleMapsApiKey = String.fromEnvironment(
+    'GOOGLE_MAPS_API_KEY',
+    defaultValue: 'YOUR_GOOGLE_MAPS_API_KEY',
+  );
 
   static String get baseUrl {
     const env = String.fromEnvironment('ENV', defaultValue: 'local');

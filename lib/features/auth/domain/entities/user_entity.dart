@@ -5,6 +5,7 @@ class UserEntity {
   final String role; // 'admin' or 'installer'
   final String? avatarUrl;
   final String? phone;
+  final bool isActive;
 
   const UserEntity({
     required this.id,
@@ -13,6 +14,7 @@ class UserEntity {
     required this.role,
     this.avatarUrl,
     this.phone,
+    this.isActive = true,
   });
 
   bool get isAdmin => role == 'admin';

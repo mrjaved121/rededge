@@ -47,6 +47,7 @@ final allUsersProvider = FutureProvider.autoDispose<List<UserEntity>>((ref) asyn
       email: m['email'] as String? ?? '',
       role: m['role'] as String? ?? 'installer',
       phone: m['phone'] as String?,
+      isActive: m['isActive'] as bool? ?? true,
     );
   }).toList();
 });
