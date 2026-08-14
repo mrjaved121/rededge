@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive/hive.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/constants/app_text_styles.dart';
@@ -113,6 +114,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           
+          const SizedBox(height: AppSpacing.md),
+
+          // Legal
+          _SectionCard(
+            title: 'Legal',
+            icon: Icons.shield_outlined,
+            children: [
+              InkWell(
+                onTap: () => launchUrl(
+                  Uri.parse('https://jellyfish-app-fs8p4.ondigitalocean.app/privacy-policy'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('Privacy Policy', style: AppTextStyles.bodyMedium),
+                      ),
+                      const Icon(Icons.open_in_new,
+                          size: 16, color: AppColors.textSecondary),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.md),
 
           // Logout
@@ -364,32 +392,81 @@ class _SyncStatusCard extends StatelessWidget {
             ),
             if (syncState.failedCount > 0)
               _InfoRow(
-                label: 'Failed (max retries)',
+                label: 'Failed (will retry)',
                 value: '${syncState.failedCount}',
+              ),
+            if (syncState.conflictCount > 0)
+              _InfoRow(
+                label: 'Needs attention',
+                value: '${syncState.conflictCount}',
               ),
             if (syncState.lastSyncAt != null)
               _InfoRow(
                 label: 'Last Sync',
                 value: _formatTime(syncState.lastSyncAt!),
               ),
+            if (syncState.conflictCount > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              ..._buildConflictRows(context),
+            ],
             const SizedBox(height: AppSpacing.sm),
             SizedBox(
               width: double.infinity,
               child: AppPrimaryButton(
                 label: syncState.status == SyncStatus.syncing
                     ? 'Syncing...'
-                    : 'Sync Now',
+                    : (syncState.failedCount > 0 || syncState.conflictCount > 0)
+                        ? 'Retry All'
+                        : 'Sync Now',
                 icon: Icons.sync,
                 isLoading: syncState.status == SyncStatus.syncing,
                 onTap: syncState.status == SyncStatus.syncing
                     ? null
-                    : () => ref.read(syncManagerProvider).flush(),
+                    : () => ref.read(syncManagerProvider).retryAll(),
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _buildConflictRows(BuildContext context) {
+    final items = ref
+        .read(syncManagerProvider)
+        .queueItems
+        .where((i) => i.status == 'conflict')
+        .toList();
+    return items
+        .map((item) => Container(
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.error.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline,
+                      size: 16, color: AppColors.error),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      item.errorMessage ?? 'Couldn\'t be synced',
+                      style: AppTextStyles.bodySmall
+                          .copyWith(color: AppColors.error),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 16),
+                    tooltip: 'Discard',
+                    onPressed: () =>
+                        ref.read(syncManagerProvider).discard(item.id),
+                  ),
+                ],
+              ),
+            ))
+        .toList();
   }
 
   String _formatTime(DateTime dt) {
